@@ -1,0 +1,49 @@
+body {
+	margin: 0 auto;
+	padding: 1.5rem clamp(1rem, 4vw, 3rem) 3rem;
+	max-inline-size: 90rem;
+	background: #1b1b1f;
+	color: #eee;
+	font-family: system-ui, sans-serif;
+}
+header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 1.25rem;
+}
+h1 {
+	margin: 0;
+	font-size: 1.6rem;
+}
+header p {
+	color: #aaa;
+}
+.transport {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem;
+	align-items: center;
+	margin-block: 0.5rem 1.5rem;
+	padding-block-end: 1.25rem;
+	border-block-end: 1px solid #444;
+}
+.transport :is(button, input) {
+	min-block-size: 44px;
+	padding-inline: 0.85rem;
+	border: 1px solid #888;
+	border-radius: 6px;
+	background: #26262b;
+	color: inherit;
+	font: inherit;
+}
+.transport input {
+	inline-size: 5.5rem;
+	margin-inline-start: 0.4rem;
+}
+footer {
+	margin-block-start: 2rem;
+}
+a {
+	color: #f2a33a;
+}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<meta name="color-scheme" content="dark" />
+		<meta
+			name="description"
+			content="Play and remix ACID projects and DJ mixes in your browser."
+		/>
+		<title>Timeline — Audiobus</title>
+		<link rel="icon" href="data:," />
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<header>
+			<h1>Timeline</h1>
+			<p>Files stay on this computer.</p>
+		</header>
+		<main>
+			<section class="transport" aria-label="Transport">
+				<button type="button" id="run">Start transport</button>
+				<label>Tempo <input id="bpm" type="number" min="40" max="240" value="120" /></label>
+				<button type="button" id="example">Load the example</button>
+			</section>
+		</main>
+		<footer>
+			<a href="https://github.com/designerzen/audiobus-timeline">Source code ↗</a>
+		</footer>
+		<script type="module" src="./demo.ts"></script>
+	</body>
+</html>
