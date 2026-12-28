@@ -22,7 +22,9 @@ export interface ImportedArrangement<T = ArrangementAudio> {
 }
 
 /** What a file holds, by its contents, for files whose name does not say */
-export async function detectArrangementFile(file: Blob): Promise<"acid" | "reaper" | "mix" | undefined> {
+export async function detectArrangementFile(
+	file: Blob
+): Promise<"acid" | "reaper" | "mix" | undefined> {
 	const head = new Uint8Array(await file.slice(0, 64).arrayBuffer())
 	if (/^\s*<REAPER_PROJECT\b/.test(new TextDecoder().decode(head))) {
 		return "reaper"

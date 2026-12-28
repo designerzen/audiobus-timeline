@@ -65,10 +65,9 @@ function item(clip: ArrangementClip, arrangement: AudioArrangement, fileName?: s
 		skipped = along(map, cut)
 	const markers = steady
 		? []
-		: [
-				[cut, skipped],
-				...map.filter(([x]) => x > cut + 1e-9)
-			].map(([x, y]) => `${decimal(x - cut)} ${decimal(clip.offset + y)}`)
+		: [[cut, skipped], ...map.filter(([x]) => x > cut + 1e-9)].map(
+				([x, y]) => `${decimal(x - cut)} ${decimal(clip.offset + y)}`
+			)
 	const kind = KINDS[media.name.split(".").pop()!.toLowerCase()] ?? "WAVE"
 	// A file found under another name has moved, so go by its new name alone
 	const moved = fileName !== undefined && fileName.toLowerCase() !== media.name.toLowerCase()

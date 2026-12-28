@@ -295,7 +295,10 @@ export function parseReaperArrangement(
 			const fields = reaperField(item, tag)
 			const automatic = number(fields, 2, 0)
 			return {
-				time: Math.min(length, Math.max(0, automatic > 0 ? automatic : number(fields, 1, 0))),
+				time: Math.min(
+					length,
+					Math.max(0, automatic > 0 ? automatic : number(fields, 1, 0))
+				),
 				curve: fadeCurve(number(fields, 0, 0), number(fields, 5, 0), out)
 			}
 		}
@@ -426,7 +429,7 @@ export function parseReaperArrangement(
 			// A section repeats within the file, so each time round is a clip
 			const pieces: ArrangementClip[] = []
 			let into = (((offset / rate) % turn) + turn) % turn
-			for (let from = 0; from < duration - 1e-6 && pieces.length < MAX_CLIPS; ) {
+			for (let from = 0; from < duration - 1e-6 && pieces.length < MAX_CLIPS;) {
 				const to = Math.min(duration, from + turn - into)
 				const piece = slice(clip, from, to)
 				pieces.push({ ...piece, offset: base + into * rate })
@@ -460,11 +463,7 @@ export function parseReaperArrangement(
 		pan: number(masterVolume, 1, 0),
 		mute: false,
 		solo: false,
-		envelopes: readEnvelopes(
-			project,
-			["MASTERVOLENV", "MASTERVOLENV2", "MASTERVOLENV3"],
-			true
-		),
+		envelopes: readEnvelopes(project, ["MASTERVOLENV", "MASTERVOLENV2", "MASTERVOLENV3"], true),
 		pans: readEnvelopes(project, ["MASTERPANENV", "MASTERPANENV2"])
 	}
 	left.effects += countEffects(project, "MASTERFXLIST")
@@ -567,8 +566,14 @@ export function parseReaperArrangement(
 	warn(left.sends, (n) => `${count(n, "send")} between tracks left out`)
 	warn(left.pans, (n) => `${count(n, "pan setting")} on items or folders left out`)
 	warn(left.envelopes, (n) => `${count(n, "item envelope")} left out`)
-	warn(left.channels, (n) => `${count(n, "item")} played in stereo, not by one channel or swapped`)
-	warn(left.guessed, (n) => `Check ${count(n, "reversed section")}: add the audio, then open it again`)
+	warn(
+		left.channels,
+		(n) => `${count(n, "item")} played in stereo, not by one channel or swapped`
+	)
+	warn(
+		left.guessed,
+		(n) => `Check ${count(n, "reversed section")}: add the audio, then open it again`
+	)
 	warn(meters, () => `Bars are counted in ${meter.numerator}/${meter.denominator} throughout`)
 	if (Math.abs(number(reaperField(project, "PLAYRATE"), 0, 1) - 1) > 1e-9) {
 		warnings.push("The project's own play rate is left out, so it plays at its normal speed")

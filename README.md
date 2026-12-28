@@ -1,13 +1,15 @@
 # audiobus-timeline
 
-Plays whole audio arrangements on a timeline: Sony ACID projects, and DJ mixes saved by awesomething's booth. In [HarmonEasy](https://github.com/designerzen/harmoneasy) it powers Audiobus's Timeline output, and it also works on any page without Audiobus.
+Plays whole audio arrangements on a timeline: Sony ACID and REAPER projects, and DJ mixes saved by awesomething's booth. In [HarmonEasy](https://github.com/designerzen/harmoneasy) it powers Audiobus's Timeline output, and it also works on any page without Audiobus.
 
-- Opens ACID 3 to 7 projects (`.acd`, `.acd-zip`, `.acd-bak`), mixes (`.awmix`) and audio recordings.
+- Opens ACID 3 to 7 projects (`.acd`, `.acd-zip`, `.acd-bak`), REAPER projects (`.rpp`, `.rpp-bak`), mixes (`.awmix`) and audio recordings.
 - Shows every track, clip, envelope and section at its correct time, with zoom, seeking, section loops and track volume, mute and solo.
 - Follows a host's transport. Projects with a fixed tempo can be stretched to the host's tempo without changing pitch.
-- Exports a finished mix or stems (WAV), REAPER, DAWproject, CUE, a tracklist, CSV and `.awmix`.
+- Exports a finished mix or stems (WAV), REAPER (`.rpp`, alone or in a ZIP with its audio), DAWproject, CUE, a tracklist, CSV and `.awmix`.
 
-ACID's plugins and MIDI tracks are not read. What is known of the file format, and what is not, is in the [format notes](src/acid/FORMAT.md).
+Plugins, sends and MIDI are not read. Whatever a project uses that is left out is listed when it opens. ACID projects can be read but not written.
+
+What is known of each file format, and what is not, is in the notes on [ACID](src/acid/FORMAT.md) and [REAPER](src/reaper/FORMAT.md).
 
 ## In a page
 
@@ -23,7 +25,7 @@ defineTimelineElement()
 
 People can drop files or folders on it. To open them from code, call `element.open(files)`.
 
-An `.acd` holds no audio, so open it with the files it uses. They are matched by name. An `.acd-zip` or `.awmix` holds its own.
+An `.acd` or `.rpp` holds no audio, so open it with the files it uses. They are matched by name. An `.acd-zip`, an `.awmix` or a ZIP of a REAPER project holds its own.
 
 ## As an Audiobus output
 
@@ -54,7 +56,7 @@ const { arrangement, files } = await importArrangement(project, audioFiles)
 // files[clip.media] is a clip's audio, or undefined if it was not among those passed in
 ```
 
-Narrower imports are available under `/output`, `/element`, `/timeline`, `/player`, `/render`, `/arrangement`, `/archive`, `/import`, `/export`, `/mix-file`, `/acid`, `/reaper` and `/view`.
+Narrower imports are available under `/output`, `/element`, `/timeline`, `/player`, `/render`, `/arrangement`, `/archive`, `/import`, `/export`, `/mix-file`, `/acid`, `/reaper`, `/reaper-project` and `/view`. `/reaper` writes projects, and `/reaper-project` parses their text into chunks.
 
 The package is TypeScript source, so use a bundler that resolves `new URL("./file", import.meta.url)`, such as Vite.
 

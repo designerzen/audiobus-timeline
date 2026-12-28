@@ -69,7 +69,8 @@ const range = (value: unknown): [number, number] | null =>
 export class OutputTimeline extends EventTarget {
 	readonly uuid = `Output-Timeline-${crypto.randomUUID()}`
 	readonly name = "Timeline"
-	readonly description = "Play ACID projects and DJ mixes as an arrangement of audio clips"
+	readonly description =
+		"Play ACID and REAPER projects and DJ mixes as an arrangement of audio clips"
 	readonly isHidden = false
 	readonly requiresConnectionControl = false
 	readonly configurationAffectsNoteRouting = false
