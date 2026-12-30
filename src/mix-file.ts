@@ -1,8 +1,9 @@
 /** Mix files (.awmix): a mix from awesomething's DJ booth or timeline, with its audio */
-import type { AudioArrangement } from "./arrangement.ts"
-import { createBlobArchive, type BlobArchiveEntry } from "./archive.ts"
+import { matchMedia, type AudioArrangement } from "./arrangement.ts"
+import { createBlobArchive, listBlobArchive, type BlobArchiveEntry } from "./archive.ts"
 import type { ArrangementAudio } from "./audio.ts"
 import { isArrangement } from "./check.ts"
+import type { ImportedArrangement } from "./import.ts"
 
 interface MixFile {
 	version: number
@@ -68,6 +69,13 @@ export async function readMixFile(
 		arrangement.heard = "recording"
 	}
 	return { arrangement, audio: files }
+}
+
+/** Load a mix saved by awesomething's DJ booth or timeline, or by this package */
+export async function importMixFile(file: File, audio: File[] = []): Promise<ImportedArrangement> {
+	const { arrangement, audio: files } = await readMixFile(await listBlobArchive(file))
+	const supplied = matchMedia(arrangement.media, audio)
+	return { arrangement, files: files.map((held, index) => held ?? supplied[index]) }
 }
 
 /** Write a mix file that awesomething's timeline can open too */

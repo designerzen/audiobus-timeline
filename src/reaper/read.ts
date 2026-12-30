@@ -9,6 +9,7 @@ import {
 	type ArrangementTrack,
 	type AudioArrangement
 } from "../arrangement.ts"
+import { NOT_AUDIO } from "../import.ts"
 import {
 	parseReaperProject,
 	reaperChunks,
@@ -21,13 +22,6 @@ import { envelopePoints, fadeCurve, multiplyEnvelopes } from "./curves.ts"
 
 const PPQ = 960
 const MAX_CLIPS = 100_000
-/** Sources that are not files of audio */
-const NOT_AUDIO = "MIDI|MIDIPOOL|RPP_PROJECT|CLICK|LTC|EMPTY|SECTION|VIDEOEFFECT"
-const AUDIO_SOURCE = new RegExp(`^\\s*<SOURCE (?!(?:${NOT_AUDIO})\\b)\\w`, "m")
-
-/** Whether a project's text has audio items, without reading the rest of it */
-export const hasReaperAudio = (text: string) => AUDIO_SOURCE.test(text)
-export const hasReaperMidi = (text: string) => /^\s*<SOURCE MIDI\b/m.test(text)
 
 export interface ReaperReadOptions {
 	/** Seconds of audio in a file the project names, where that is known */

@@ -21,6 +21,9 @@
 		"./acid": "./src/acid/acid-project.ts",
 		"./reaper": "./src/reaper/write.ts",
 		"./reaper-project": "./src/reaper/chunks.ts",
+		"./reaper-arrangement": "./src/reaper/read.ts",
+		"./dawproject": "./src/dawproject.ts",
+		"./lists": "./src/lists.ts",
 		"./view": "./src/view.ts"
 	},
 	"files": [

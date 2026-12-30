@@ -10,7 +10,7 @@ import {
 	type ArrangementTrack,
 	type AudioArrangement
 } from "./arrangement.ts"
-import { clockTime } from "./lists.ts"
+import { clockTime } from "./clock-time.ts"
 import { PEAK_RATE, type Peaks } from "./sounds.ts"
 
 export const TRACK_COLORS = ["#e65931", "#cc8915", "#32a280", "#528aca", "#9168ca", "#d1658c"]

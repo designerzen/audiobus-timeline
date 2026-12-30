@@ -1,6 +1,6 @@
 import { barsAndBeats, sounding } from "../arrangement.ts"
 import { ARRANGEMENT_EXPORTS, type ArrangementExport } from "../export.ts"
-import { clockTime } from "../lists.ts"
+import { clockTime } from "../clock-time.ts"
 import { EVENT_STATUS, type OutputTimeline } from "../output-timeline.ts"
 import { EVENT_ENDED, EVENT_PLAYING } from "../player.ts"
 import {

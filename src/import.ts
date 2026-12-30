@@ -1,12 +1,8 @@
-import { matchMedia, type AudioArrangement } from "./arrangement.ts"
-import { parseAcidProject } from "./acid/acid-project.ts"
-import { listBlobArchive } from "./archive.ts"
-import { audioLength } from "./audio-length.ts"
+/** Tells arrangement files apart and loads them. Each format's reader is fetched the first time a
+ * file needs it, so depending on this module brings in none of them.
+ */
+import type { AudioArrangement } from "./arrangement.ts"
 import type { ArrangementAudio } from "./audio.ts"
-import { readMixFile } from "./mix-file.ts"
-import { hasReaperAudio, hasReaperMidi, parseReaperArrangement } from "./reaper/read.ts"
-
-const MAX_PROJECT_BYTES = 64 * 1024 * 1024
 
 export const isAcidFile = (file: Pick<File, "name">) => /\.acd(-zip|-bak)?$/i.test(file.name)
 export const isMixFile = (file: Pick<File, "name">) => /\.awmix$/i.test(file.name)
@@ -38,6 +34,7 @@ export async function detectArrangementFile(
 			: undefined
 	}
 	if (id.startsWith("504b0304")) {
+		const { listBlobArchive } = await import("./archive.ts")
 		const names = (await listBlobArchive(file).catch(() => [])).map(({ name }) => name)
 		if (names.includes("mix.json")) {
 			return "mix"
@@ -52,36 +49,6 @@ export async function detectArrangementFile(
 	return undefined
 }
 
-interface Candidate {
-	name: string
-	webkitRelativePath?: string
-	read(): Promise<File>
-}
-/** A project from a file, or from inside a ZIP, and all the audio it might play */
-async function openProject(
-	file: File,
-	audio: File[],
-	extension: RegExp,
-	kind: string
-): Promise<{ project: File; candidates: Candidate[] }> {
-	const zipped = (await file.slice(0, 2).text()) === "PK"
-	const entries = zipped ? await listBlobArchive(file) : []
-	const inside = entries.find((entry) => extension.test(entry.name))
-	if (zipped && !inside) {
-		throw new Error(`This ZIP file holds no ${kind} project`)
-	}
-	const project = inside ? await inside.read() : file
-	if (!project.size || project.size > MAX_PROJECT_BYTES) {
-		throw new Error(`Choose a nonempty ${kind} project up to 64 MB`)
-	}
-	const supplied = audio.map((held) => ({
-		name: held.name,
-		webkitRelativePath: held.webkitRelativePath,
-		read: async () => held
-	}))
-	return { project, candidates: [...entries, ...supplied] }
-}
-
 /** Load an ACID 3 to 7 project as audio clips on a timeline.
  *
  * An .acd holds only the arrangement, so pass the audio files it uses, or everything in its folder:
@@ -91,20 +58,17 @@ export async function importAcidFile(
 	file: File,
 	audio: File[] = []
 ): Promise<ImportedArrangement<File>> {
-	const { project, candidates } = await openProject(file, audio, /\.acd$/i, "ACID")
-	const arrangement = parseAcidProject(new Uint8Array(await project.arrayBuffer()), project.name)
-	const files: (File | undefined)[] = []
-	// One at a time, as a project's audio can be large
-	for (const match of matchMedia(arrangement.media, candidates)) {
-		files.push(await match?.read())
-	}
-	return { arrangement, files }
+	return (await import("./acid/import.ts")).importAcidFile(file, audio)
 }
+
+/** REAPER sources that are not files of audio */
+export const NOT_AUDIO = "MIDI|MIDIPOOL|RPP_PROJECT|CLICK|LTC|EMPTY|SECTION|VIDEOEFFECT"
+const AUDIO_SOURCE = new RegExp(`^\\s*<SOURCE (?!(?:${NOT_AUDIO})\\b)\\w`, "m")
 
 /** Whether a REAPER project has audio items, MIDI items or both */
 export async function inspectReaperFile(file: Blob): Promise<{ audio: boolean; midi: boolean }> {
 	const text = await file.text()
-	return { audio: hasReaperAudio(text), midi: hasReaperMidi(text) }
+	return { audio: AUDIO_SOURCE.test(text), midi: /^\s*<SOURCE MIDI\b/m.test(text) }
 }
 
 /** Load the audio items of a REAPER project. As with an .acd, the audio is in files of its own:
@@ -114,31 +78,12 @@ export async function importReaperArrangement(
 	file: File,
 	audio: File[] = []
 ): Promise<ImportedArrangement<File>> {
-	const { project, candidates } = await openProject(file, audio, /\.rpp$/i, "REAPER")
-	const text = await project.text()
-	// Read once to learn which files it plays, then again knowing how long they are
-	const { media } = parseReaperArrangement(text, project.name)
-	const found = new Map<string, File | undefined>()
-	const lengths = new Map<string, number | undefined>()
-	const matches = matchMedia(media, candidates)
-	for (const [index, { path }] of media.entries()) {
-		if (!found.has(path)) {
-			const held = await matches[index]?.read()
-			found.set(path, held)
-			lengths.set(path, held && (await audioLength(held)))
-		}
-	}
-	const arrangement = parseReaperArrangement(text, project.name, {
-		lengthOf: (path) => lengths.get(path)
-	})
-	return { arrangement, files: arrangement.media.map(({ path }) => found.get(path)) }
+	return (await import("./reaper/import.ts")).importReaperArrangement(file, audio)
 }
 
 /** Load a mix saved by awesomething's DJ booth or timeline, or by this package */
 export async function importMixFile(file: File, audio: File[] = []): Promise<ImportedArrangement> {
-	const { arrangement, audio: files } = await readMixFile(await listBlobArchive(file))
-	const supplied = matchMedia(arrangement.media, audio)
-	return { arrangement, files: files.map((held, index) => held ?? supplied[index]) }
+	return (await import("./mix-file.ts")).importMixFile(file, audio)
 }
 
 /** An audio file on its own, such as a recording of a mix, as an arrangement of one clip */

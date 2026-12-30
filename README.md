@@ -56,7 +56,9 @@ const { arrangement, files } = await importArrangement(project, audioFiles)
 // files[clip.media] is a clip's audio, or undefined if it was not among those passed in
 ```
 
-Narrower imports are available under `/output`, `/element`, `/timeline`, `/player`, `/render`, `/arrangement`, `/archive`, `/import`, `/export`, `/mix-file`, `/acid`, `/reaper`, `/reaper-project` and `/view`. `/reaper` writes projects, and `/reaper-project` parses their text into chunks.
+Narrower imports are available under `/output`, `/element`, `/timeline`, `/player`, `/render`, `/arrangement`, `/archive`, `/import`, `/export`, `/mix-file`, `/acid`, `/reaper`, `/reaper-project`, `/reaper-arrangement`, `/dawproject`, `/lists` and `/view`. `/reaper` writes projects, `/reaper-arrangement` reads their audio, and `/reaper-project` parses their text into chunks. `/dawproject` and `/lists` write DAWprojects, cue sheets and tracklists.
+
+The player depends on no file format. The code for each one is fetched the first time a file of that kind is opened or exported.
 
 The package is TypeScript source, so use a bundler that resolves `new URL("./file", import.meta.url)`, such as Vite.
 
