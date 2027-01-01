@@ -13,6 +13,8 @@ const TICK_MS = 200
 const FADE = 0.004
 const LEAD = 0.002
 const SHORTEST_LOOP = 0.1
+const METER_SAMPLES = 1024
+const heardNow = new Float32Array(METER_SAMPLES)
 
 export const EVENT_PLAYING = "playing"
 export const EVENT_ENDED = "ended"
@@ -194,12 +196,44 @@ export class ArrangementPlayer extends EventTarget {
 			run.started = new Set(run.sounded)
 		}
 	}
+	/** How loud a track is now, 0 to 1 and over, after its fader */
+	level(track: number): number {
+		const { context } = this.options
+		let peak = 0
+		for (const { tracks } of this.runs) {
+			const nodes = tracks[track]
+			if (!nodes) {
+				continue
+			}
+			if (!nodes.meter) {
+				nodes.meter = context.createAnalyser()
+				nodes.meter.fftSize = METER_SAMPLES
+				nodes.fader.connect(nodes.meter)
+			}
+			nodes.meter.getFloatTimeDomainData(heardNow)
+			for (const value of heardNow) {
+				peak = Math.max(peak, Math.abs(value))
+			}
+		}
+		return peak
+	}
 	/** A track's level, pan, mute or solo changed */
 	mix(tracks: ArrangementTrack[]): void {
 		const { currentTime } = this.options.context
 		for (const run of this.runs) {
+			// The next repeat of a loop is built from this
+			run.arrangement = {
+				...run.arrangement,
+				tracks: run.arrangement.tracks.map((track, index) => {
+					const { volume, pan, mute, solo } = tracks[index] ?? track
+					return { ...track, volume, pan, mute, solo }
+				})
+			}
 			for (const [index, { fader, pan }] of run.tracks.entries()) {
 				const track = tracks[index]
+				if (!track) {
+					continue
+				}
 				const level = sounding(track, { tracks, heard: run.arrangement.heard })
 					? track.volume
 					: 0

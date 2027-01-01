@@ -11,6 +11,8 @@ const AUDIO = "audio"
 
 interface StoredProject {
 	arrangement: AudioArrangement
+	/** As its file had it, if it was edited since */
+	source?: AudioArrangement
 	/** Keys of its audio, in the order of its media */
 	audio: (string | null)[]
 }
@@ -88,7 +90,8 @@ export function projectId(arrangement: AudioArrangement): Promise<string> {
 export async function saveProject(
 	id: string,
 	arrangement: AudioArrangement,
-	audio: readonly (ArrangementAudio | undefined)[]
+	audio: readonly (ArrangementAudio | undefined)[],
+	source?: AudioArrangement
 ): Promise<void> {
 	const keys: (string | null)[] = []
 	for (const held of audio) {
@@ -102,13 +105,15 @@ export async function saveProject(
 		}
 		keys.push(key)
 	}
-	const project: StoredProject = { arrangement, audio: keys }
+	const project: StoredProject = { arrangement, audio: keys, ...(source && { source }) }
 	await run(PROJECTS, "readwrite", (store) => store.put(project, id))
 }
 
 export async function readProject(id: string): Promise<
 	| {
 			arrangement: AudioArrangement
+			/** Only if it was edited */
+			source?: AudioArrangement
 			audio: (ArrangementAudio | undefined)[]
 	  }
 	| undefined
@@ -134,7 +139,8 @@ export async function readProject(id: string): Promise<
 			return held
 		})
 	)
-	return { arrangement: project.arrangement, audio }
+	const source = isArrangement(project.source) ? project.source : undefined
+	return { arrangement: project.arrangement, source, audio }
 }
 
 /** Remove a project, and the audio that no other project here plays */

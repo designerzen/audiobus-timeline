@@ -14,7 +14,6 @@ export {
 	type ArrangementExport,
 	type ExportedArrangement
 } from "./src/export.ts"
-export { drawOverview, drawTimeline, type TimelineView } from "./src/view.ts"
 export { deleteProject, projectId, readProject, saveProject } from "./src/store.ts"
 export type { ArrangementAudio, DecodeAudio, SegmentedAudio } from "./src/audio.ts"
 export * from "./src/arrangement.ts"

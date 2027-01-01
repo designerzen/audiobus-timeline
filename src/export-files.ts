@@ -256,7 +256,7 @@ export async function writeArrangement(
 		return done(await createBlobArchive([project, ...made.files]), "reaper.zip", notes)
 	}
 	const { createDawProject, createDawProjectMetadata } = await import("./dawproject.ts")
-	const { TRACK_COLORS } = await import("./view.ts")
+	const { TRACK_COLORS } = await import("./track-colors.ts")
 	const { sampleRate } = made
 	const project = createDawProject(made.arrangement, { sampleRate, colors: TRACK_COLORS })
 	return done(

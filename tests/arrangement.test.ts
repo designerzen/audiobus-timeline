@@ -11,7 +11,7 @@ import {
 import { isArrangement } from "../src/check.ts"
 import { createDawProject } from "../src/dawproject.ts"
 import { createCueSheet, createEventList, createTracklist, listEvents } from "../src/lists.ts"
-import { rulerLines } from "../src/view.ts"
+import { rulerLines } from "../src/grid.ts"
 import { boothSet } from "./fixtures/set.ts"
 import { changing } from "./fixtures/changing.ts"
 
@@ -63,11 +63,14 @@ it("hears a set's recording or its stems, never both", () => {
 
 it("counts bars, and rules a set by the clock", () => {
 	expect(barsAndBeats(changing, 2)).toBe("2.1")
-	expect([...rulerLines(changing, 100, 0, 4)]).toEqual([
+	expect([...rulerLines(changing, 50, 0, 4)]).toEqual([
 		["1", 0],
 		["2", 2],
 		["3", 3.6]
 	])
+	// And beats, once there is room for them
+	const close = [...rulerLines(changing, 200, 1.9, 2.5)].map(([label]) => label)
+	expect(close).toEqual(["1.4", "2", "2.2"])
 	expect([...rulerLines(boothSet(), 10, 0, 10)]).toEqual([
 		["0:00", 0],
 		["0:05", 5],

@@ -16,6 +16,8 @@ export interface TrackNodes {
 	input: GainNode
 	fader: GainNode
 	pan: StereoPannerNode
+	/** Listens to the track, once someone asks how loud it is */
+	meter?: AnalyserNode
 }
 
 /** Automate a parameter with an envelope, from a time in the arrangement on */

@@ -2,6 +2,7 @@ import {
 	canRetempo,
 	matchMedia,
 	retempo,
+	sameContent,
 	tempoMap,
 	type ArrangementTrack,
 	type AudioArrangement
@@ -26,6 +27,8 @@ import type { Peaks } from "./sounds.ts"
 
 /** Another arrangement, or none, or the same one at another tempo */
 export const EVENT_ARRANGEMENT = "arrangement"
+/** The project was edited */
+export const EVENT_EDIT = "edit"
 /** Track levels, or which tracks are heard */
 export const EVENT_LEVELS = "levels"
 /** Audio arrived, or was found not to play */
@@ -43,6 +46,36 @@ const levelsOf = ({ volume, pan, mute, solo }: ArrangementTrack): TrackLevels =>
 	solo
 })
 
+/** An arrangement with other levels for some of its tracks. The rest it shares. */
+function withLevels(
+	arrangement: AudioArrangement,
+	levels: readonly (Partial<TrackLevels> | undefined)[]
+): AudioArrangement {
+	const tracks = arrangement.tracks.map((track, index) => {
+		const { volume, pan, mute, solo } = { ...levelsOf(track), ...levels[index] }
+		const next: TrackLevels = {
+			volume: Number.isFinite(volume) ? Math.min(8, Math.max(0, volume)) : 1,
+			pan: Number.isFinite(pan) ? Math.min(1, Math.max(-1, pan)) : 0,
+			mute: !!mute,
+			solo: !!solo
+		}
+		const same = (Object.keys(next) as (keyof TrackLevels)[]).every(
+			(key) => next[key] === track[key]
+		)
+		return same ? track : { ...track, ...next }
+	})
+	const same = tracks.every((track, index) => track === arrangement.tracks[index])
+	return same ? arrangement : { ...arrangement, tracks }
+}
+
+/** What to load a project with, when it was open before */
+export interface LoadOptions {
+	levels?: readonly Partial<TrackLevels>[] | null
+	heard?: AudioArrangement["heard"] | null
+	/** The project as it was before it was edited */
+	source?: AudioArrangement
+}
+
 const AUDIO_NAME = /\.(wav|w64|aiff?|mp3|ogg|flac|wma|m4a|mp4|aac|webm|opus|wv)$/i
 export const isAudioFile = (file: Pick<File, "name" | "type">) =>
 	file.type.startsWith("audio/") || AUDIO_NAME.test(file.name)
@@ -58,8 +91,10 @@ export interface TimelineOptions {
 /** An arrangement with its audio, place, loop, tempo and levels: everything but the interface */
 export class Timeline extends EventTarget {
 	readonly player: ArrangementPlayer
-	/** The project at its own tempo */
+	/** The project at its own tempo. An edit replaces it, and never changes it in place. */
 	project?: AudioArrangement
+	/** The project as its file has it, before any edits */
+	source?: AudioArrangement
 	/** What is played and drawn: the project, or the project at another tempo */
 	arrangement?: AudioArrangement
 	audio: (ArrangementAudio | undefined)[] = []
@@ -68,7 +103,6 @@ export class Timeline extends EventTarget {
 	readonly failed = new Map<number, string>()
 	/** Quarter notes from bar one, for when nothing is playing */
 	private place = 0
-	private original: TrackLevels[] = []
 	private readonly context: AudioContext
 	private readonly decode?: DecodeAudio
 
@@ -100,24 +134,66 @@ export class Timeline extends EventTarget {
 		this.dispatchEvent(new Event(type))
 	}
 
-	load(project: AudioArrangement, audio: (ArrangementAudio | undefined)[]): void {
-		this.project = this.arrangement = project
+	load(
+		project: AudioArrangement,
+		audio: (ArrangementAudio | undefined)[],
+		{ levels, heard, source = project }: LoadOptions = {}
+	): void {
+		const opened = withLevels(project, Array.isArray(levels) ? levels : [])
+		this.source = source
+		this.project = this.arrangement = heard ? { ...opened, heard } : opened
 		this.audio = audio
-		this.original = project.tracks.map(levelsOf)
 		this.place = 0
 		this.peaks.clear()
 		this.failed.clear()
 		this.player.loop = null
-		this.player.load(project, audio)
+		this.player.load(this.project, audio)
 		this.tell(EVENT_ARRANGEMENT)
 	}
 	unload(): void {
 		this.player.unload()
-		this.project = this.arrangement = undefined
+		this.project = this.arrangement = this.source = undefined
 		this.audio = []
 		this.peaks.clear()
 		this.failed.clear()
 		this.tell(EVENT_ARRANGEMENT)
+	}
+	/** Put another version of the project in its place. What is playing plays on as it was, apart
+	 * from its levels.
+	 */
+	change(project: AudioArrangement): void {
+		const { arrangement } = this
+		const moved = arrangement !== undefined && arrangement !== this.project
+		this.project = project
+		this.arrangement = moved ? retempo(project, arrangement.bpm) : project
+		this.player.mix(this.arrangement.tracks)
+		this.tell(EVENT_EDIT)
+	}
+	/** Whether the project was edited, other than its levels */
+	get edited(): boolean {
+		return !!this.project && !!this.source && !sameContent(this.project, this.source)
+	}
+	/** Add an audio file to the project for clips to play. Resolves to its index in the media. */
+	async adopt(file: File): Promise<number> {
+		const { project, audio } = this
+		if (!project) {
+			throw new Error("There is no project to add that to")
+		}
+		const { sampleRate } = this.context
+		const { duration } = await decodeArrangementAudio(file, sampleRate, this.decode)
+		// The player reads these lists too, and every version of the project shares them
+		audio[project.media.length] = file
+		return (
+			project.media.push({
+				path: file.name,
+				name: file.name,
+				duration,
+				type: "oneshot",
+				beats: 0,
+				tempo: 0,
+				root: null
+			}) - 1
+		)
 	}
 	/** Open a project or mix, or give the open one audio it lacks. Resolves to what happened. */
 	async open(files: readonly File[]): Promise<{ opened: boolean; found: number }> {
@@ -258,15 +334,12 @@ export class Timeline extends EventTarget {
 	/** Take on a tempo without playing */
 	use(arrangement: AudioArrangement | undefined): void {
 		if (arrangement && arrangement !== this.arrangement) {
-			const tracks = this.arrangement?.tracks
-			this.arrangement = arrangement
 			// Levels may have moved while its audio was being made
-			for (const [index, track] of arrangement.tracks.entries()) {
-				if (tracks?.[index]) {
-					Object.assign(track, levelsOf(tracks[index]))
-				}
-			}
-			this.player.mix(arrangement.tracks)
+			this.arrangement =
+				arrangement === this.project
+					? arrangement
+					: withLevels(arrangement, this.project?.tracks.map(levelsOf) ?? [])
+			this.player.mix(this.arrangement.tracks)
 			this.tell(EVENT_ARRANGEMENT)
 		}
 	}
@@ -317,18 +390,19 @@ export class Timeline extends EventTarget {
 		return this.project?.tracks.map(levelsOf) ?? []
 	}
 	setLevels(levels: readonly Partial<TrackLevels>[]): void {
-		for (const arrangement of new Set([this.project, this.arrangement])) {
-			for (const [index, track] of (arrangement?.tracks ?? []).entries()) {
-				const { volume, pan, mute, solo } = { ...levelsOf(track), ...levels[index] }
-				Object.assign(track, {
-					volume: Number.isFinite(volume) ? Math.min(8, Math.max(0, volume)) : 1,
-					pan: Number.isFinite(pan) ? Math.min(1, Math.max(-1, pan)) : 0,
-					mute: !!mute,
-					solo: !!solo
-				})
-			}
+		this.both((arrangement) => withLevels(arrangement, levels))
+		if (this.arrangement) {
+			this.player.mix(this.arrangement.tracks)
 		}
-		this.mixed()
+		this.tell(EVENT_LEVELS)
+	}
+	/** Change the project and the version of it that is playing alike */
+	private both(change: (arrangement: AudioArrangement) => AudioArrangement): void {
+		const { project, arrangement } = this
+		if (project && arrangement) {
+			this.project = change(project)
+			this.arrangement = arrangement === project ? this.project : change(arrangement)
+		}
 	}
 	setTrack(index: number, levels: Partial<TrackLevels>): void {
 		// The tracks of a DJ set can only be changed in the version rebuilt from its records
@@ -339,14 +413,11 @@ export class Timeline extends EventTarget {
 		all[index] = levels
 		this.setLevels(all)
 	}
+	/** Put back the levels that the project came with */
 	resetLevels(): void {
-		this.setLevels(this.original)
-	}
-	private mixed(): void {
-		if (this.arrangement) {
-			this.player.mix(this.arrangement.tracks)
-		}
-		this.tell(EVENT_LEVELS)
+		const original = new Map(this.source?.tracks.map((track) => [track.id, levelsOf(track)]))
+		const fresh: TrackLevels = { volume: 1, pan: 0, mute: false, solo: false }
+		this.setLevels(this.project?.tracks.map(({ id }) => original.get(id) ?? fresh) ?? [])
 	}
 	/** Whether a DJ set plays its exact recording or its rebuilt stems. Undefined for the rest. */
 	get heard(): AudioArrangement["heard"] {
@@ -358,9 +429,7 @@ export class Timeline extends EventTarget {
 		if (!this.arrangement || !heard || heard === this.heard) {
 			return
 		}
-		for (const arrangement of new Set([this.project, this.arrangement])) {
-			arrangement!.heard = heard
-		}
+		this.both((arrangement) => ({ ...arrangement, heard }))
 		if (this.playing) {
 			void this.play(this.time)
 		}

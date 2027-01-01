@@ -23,7 +23,7 @@ function loadedWith(entry: string): string[] {
 	return [...seen].map((url) => url.slice(root.href.length)).sort()
 }
 const FORMATS =
-	/acid|reaper|mix-file|dawproject|lists|archive|open-project|export-files|render|wav|audio-length/
+	/acid|reaper|mix-file|dawproject|lists|archive|open-project|export-files|src\/render\.ts|src\/wav\.ts|audio-length/
 
 it("loads no file format with the player, its panel or the package", () => {
 	expect(loadedWith("src/output-timeline.ts")).toContain("src/player.ts")
@@ -31,6 +31,9 @@ it("loads no file format with the player, its panel or the package", () => {
 		const extra = entry === "index.ts" ? ["src/render.ts"] : []
 		expect(loadedWith(entry).filter((path) => FORMATS.test(path))).toEqual(extra)
 	}
+})
+it("loads no editing with the player", () => {
+	expect(loadedWith("src/output-timeline.ts").join()).not.toMatch(/editing|gui/)
 })
 it("loads one format at a time", () => {
 	expect(loadedWith("src/import.ts")).toEqual(["src/import.ts"])

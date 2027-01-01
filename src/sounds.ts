@@ -15,7 +15,7 @@ import { stretch } from "./stretch.ts"
 /** Bytes of decoded audio to keep */
 const BUDGET = 700e6
 /** Waveform values a second */
-export const PEAK_RATE = 100
+export const PEAK_RATE = 400
 
 /** Loudness of a file over time, 0 to 255 */
 export interface Peaks {

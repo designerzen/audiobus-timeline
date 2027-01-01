@@ -58,6 +58,11 @@ const STEADY_TICKS = 4
 /** Seconds out of time before it is put right */
 const DRIFT = 0.03
 
+/** Milliseconds after the last of several edits to save them */
+const SAVE_AFTER = 600
+/** Seconds ahead to change what is playing to an edited version */
+const CHANGE_AHEAD = 0.1
+
 const range = (value: unknown): [number, number] | null =>
 	Array.isArray(value) &&
 	value.length === 2 &&
@@ -101,6 +106,7 @@ export class OutputTimeline extends EventTarget {
 	private restoring?: Promise<void>
 	private gui?: HTMLElement
 	private closeGui?: () => void
+	private saving?: ReturnType<typeof setTimeout>
 
 	constructor(options: OutputTimelineOptions) {
 		super()
@@ -155,18 +161,16 @@ export class OutputTimeline extends EventTarget {
 			)
 			return
 		}
-		this.show(saved.arrangement, saved.audio)
+		this.show(saved.arrangement, saved.audio, saved.source)
 	}
-	private show(arrangement: AudioArrangement, audio: Parameters<Timeline["load"]>[1]): void {
+	private show(
+		arrangement: AudioArrangement,
+		audio: Parameters<Timeline["load"]>[1],
+		source?: AudioArrangement
+	): void {
 		const { levels, start, loop, heard } = this.options
 		const { timeline } = this
-		timeline.load(arrangement, audio)
-		if (Array.isArray(levels)) {
-			timeline.setLevels(levels)
-		}
-		if (heard) {
-			timeline.heard = heard
-		}
+		timeline.load(arrangement, audio, { levels, heard, source })
 		if (Number.isFinite(start)) {
 			timeline.cue(secondsAt(arrangement, start!))
 		}
@@ -197,6 +201,13 @@ export class OutputTimeline extends EventTarget {
 		if (opened) {
 			const { project } = timeline
 			const id = await projectId(project!)
+			// Opening its file again, as to add audio, does not throw away edits made here
+			const saved =
+				options.keep === false ? undefined : await readProject(id).catch(() => undefined)
+			if (request !== this.request || this.destroyed) {
+				return
+			}
+			const edited = saved?.source && saved
 			// The same project again, as when its saved copy was lost, keeps its settings
 			const same = id === options.project
 			options.project = id
@@ -204,8 +215,14 @@ export class OutputTimeline extends EventTarget {
 			options.follow = same
 				? options.follow
 				: canRetempo(project!) && project!.tempos.length === 1
-			if (same) {
-				this.show(project!, timeline.audio)
+			if (same || edited) {
+				if (!same) {
+					Object.assign(options, { levels: null, heard: null, start: 0, loop: null })
+				}
+				const audio = edited
+					? edited.audio.map((held, index) => timeline.audio[index] ?? held)
+					: timeline.audio
+				this.show(edited?.arrangement ?? project!, audio, edited?.source)
 			} else {
 				options.start = 0
 				this.opened()
@@ -220,17 +237,44 @@ export class OutputTimeline extends EventTarget {
 			)
 		}
 		if ((opened || found) && options.keep !== false) {
-			await saveProject(options.project!, timeline.project!, timeline.audio).catch((error) =>
+			await this.save()
+		}
+	}
+	private async save(): Promise<void> {
+		clearTimeout(this.saving)
+		this.saving = undefined
+		const { options, timeline } = this
+		const { project, source, edited, audio } = timeline
+		if (!project || !options.project || options.keep === false) {
+			return
+		}
+		await saveProject(options.project, project, audio, edited ? source : undefined).catch(
+			(error) =>
 				this.say(
 					`${options.title} will play until this page closes, but could not be kept: ${error.message}`
 				)
-			)
+		)
+	}
+	/** The project was edited: play it as it is now, and keep it */
+	edited(): void {
+		const { timeline } = this
+		timeline.change(timeline.project!)
+		if (!this.held && this.tick) {
+			this.go(this.tick)
+		} else if (!this.held && timeline.playing) {
+			const when = this.options.audioContext.currentTime + CHANGE_AHEAD
+			const from = timeline.player.timeAt(when) ?? timeline.time
+			timeline.play(from, { when }).catch(this.problem)
 		}
+		clearTimeout(this.saving)
+		this.saving = setTimeout(() => void this.save(), SAVE_AFTER)
 	}
 	/** Close the project and delete the browser's copy of it. The files it came from are not touched. */
 	async forget(): Promise<void> {
 		const { project, keep } = this.options
 		++this.request
+		clearTimeout(this.saving)
+		this.saving = undefined
 		this.timeline.unload()
 		this.tick = this.anchor = undefined
 		Object.assign(this.options, {
@@ -461,6 +505,15 @@ export class OutputTimeline extends EventTarget {
 		this.commit()
 		this.replay()
 	}
+	/** Repeat between two quarter notes, or stop repeating */
+	repeatBeats(loop: [number, number] | null): void {
+		if (this.timeline.arrangement) {
+			this.mark()
+			this.timeline.loop = range(loop)
+			this.commit()
+			this.replay()
+		}
+	}
 	stopClock(): void {
 		const { timeline } = this
 		if (this.tick && timeline.playing) {
@@ -514,6 +567,9 @@ export class OutputTimeline extends EventTarget {
 	async destroy(): Promise<void> {
 		this.destroyed = true
 		++this.request
+		if (this.saving) {
+			void this.save()
+		}
 		await this.destroyGui()
 		this.timeline.unload()
 		await this.disconnect()

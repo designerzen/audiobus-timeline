@@ -294,6 +294,26 @@ export function sounding(
 	return track.recording ? exact : !exact && audible(track, tracks)
 }
 
+/** Whether two versions of an arrangement differ in nothing but their tracks' levels. Versions share
+ * whatever an edit left alone, so this compares identities.
+ */
+export const sameContent = (a: AudioArrangement, b: AudioArrangement): boolean =>
+	a === b ||
+	(a.sections === b.sections &&
+		a.tracks.length === b.tracks.length &&
+		a.tracks.every((track, index) => {
+			const other = b.tracks[index]
+			return (
+				track.name === other.name &&
+				track.clips === other.clips &&
+				track.volumeEnvelope === other.volumeEnvelope &&
+				track.panEnvelope === other.panEnvelope &&
+				track.stemEnvelope === other.stemEnvelope &&
+				track.eq === other.eq &&
+				track.effects === other.effects
+			)
+		}))
+
 export function barsAndBeats(arrangement: AudioArrangement, seconds: number): string {
 	const { numerator, denominator } = arrangement.meter
 	const quarters = tempoMap(arrangement.tempos, arrangement.ppq).tick(seconds) / arrangement.ppq

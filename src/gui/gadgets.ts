@@ -222,6 +222,31 @@ export function createSelect(
 	}
 }
 
+let fields = 0
+/** A line of text, given to `change` once it is settled */
+export function createInput(
+	label: string,
+	value: string,
+	change: (value: string) => void
+): HTMLElement {
+	load(() => import("accessible-gadgets/src/components/input"))
+	const input = make("input")
+	input.id = `at-field-${++fields}`
+	input.type = "text"
+	input.value = value
+	const caption = make("label", "", label)
+	caption.htmlFor = input.id
+	const title = make("ui-field-label", "", caption)
+	title.setAttribute("as-child", "")
+	input.addEventListener(EVENT_CHANGE, () => change(input.value))
+	return make(
+		"ag-input",
+		"",
+		make("ui-field", "", title, make("ui-input", "", input)),
+		liveStatus()
+	)
+}
+
 /** Adds a stylesheet to the page the first time something needs it. */
 export function installStyle(id: string, css: string): void {
 	if (!document.getElementById(id)) {
